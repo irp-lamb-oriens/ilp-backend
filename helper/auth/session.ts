@@ -64,6 +64,8 @@ export type AuthedRequest = Request & {
   clientUser?: string;
   clientId?: string;
   isIrpStaff?: boolean;
+  /** ACTIVITY: a staff session acting inside the lawyer or client portal. */
+  staffBypass?: boolean;
 };
 
 async function resolveSession(
@@ -259,6 +261,7 @@ export async function requireProviderAuth(
       const provider = await findProviderForStaff(email);
       r.providerUser = email;
       r.providerId = provider?.id ? String(provider.id) : "";
+      r.staffBypass = true;
       auditStaffBypass(email, "lawyer", `provider:${provider?.id ?? "none"}`, { path: req.path });
       next();
       return;
@@ -291,6 +294,7 @@ export async function requireClientAuth(
     if (!found || !staffDomainOk(found.session.email)) return false;
     r.clientUser = found.session.email;
     r.isIrpStaff = true;
+    r.staffBypass = true;
     // Staff acting on a member's portal name the member explicitly.
     const target = (req.query.clientId as string) || (req.headers["x-client-id"] as string);
     if (target) r.clientId = String(target);

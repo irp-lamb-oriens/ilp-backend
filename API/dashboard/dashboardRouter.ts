@@ -1,3 +1,4 @@
+import { requireStaffRole } from "../../helper/auth/roles.ts";
 import type { Express, Request, Response } from "express";
 import { isListRequest, type ListSpec, pageProducer, pageRows, respondList } from "../../helper/listing.ts";
 import { fieldValue, LIST_SCHEMAS } from "../../schemas/listSchemas.ts";
@@ -917,6 +918,7 @@ export default (app: Express) => {
   app.get(
     "/api/admin/user-activity",
     requireDashboardAuth,
+    requireStaffRole(), // admins only: the raw audit log (IPs, sign-ins)
     asyncHandler(async (req: Request, res: Response) => {
       // The latest entries only (?limit=, default 200, max 1000), never the whole audit log.
       const n = Number(req.query.limit);

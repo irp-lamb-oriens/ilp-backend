@@ -3,6 +3,8 @@ import { loadSync } from "dotenv/mod.ts";
 loadSync({ export: true, allowEmptyValues: true, examplePath: null });
 import { armReadCache } from "./helper/firestore/readCache.ts";
 import { readMeterMiddleware, startHourlyReadLog } from "./helper/firestore/readMeter.ts";
+import { activityMiddleware } from "./helper/activity/record.ts";
+import activityRouter from "./API/activity/activityRouter.ts";
 import { armSessionCache } from "./helper/auth/sessionCache.ts";
 import { idempotency } from "./helper/idempotency.ts";
 import { EXCLUDE_HEADER, placeholderScope } from "./helper/placeholderScope.ts";
@@ -125,7 +127,7 @@ export function createServer() {
       // AUTH: sessions travel as `Authorization: Bearer` (legacy role headers
       // still accepted). credentials stays true only for AUTH_COOKIES=true.
       credentials: true,
-      allowedHeaders: ["Content-Type", "Authorization", "x-dashboard-token", "x-provider-token", "x-client-token", "x-client-id", "x-ilp-visitor", "Idempotency-Key", EXCLUDE_HEADER],
+      allowedHeaders: ["Content-Type", "Authorization", "x-dashboard-token", "x-provider-token", "x-client-token", "x-client-id", "x-ilp-visitor", "x-ilp-page", "Idempotency-Key", EXCLUDE_HEADER],
       // Lets the front end read the file name of a blob download.
       // X-ILP-Sync / Idempotency-Replayed: write receipts (helper/idempotency.ts).
       exposedHeaders: ["Content-Disposition", "X-ILP-Sync", "Idempotency-Replayed"],
@@ -215,6 +217,9 @@ export function createServer() {
       (big ? bigJson : smallJson)(req, res, next);
     });
 
+    // ACTIVITY: who did what, where, when and how, for every change (helper/activity/record.ts).
+    app.use(activityMiddleware());
+
     // "Exclude placeholder data": a GET with ?excludePlaceholder=1 reads real records only (helper/placeholderScope.ts).
     app.use("/api/", placeholderScope());
 
@@ -228,6 +233,8 @@ export function createServer() {
     downloadTicketRoutes(app);
     // Staff and assigned-lawyer document downloads (private bucket, audited).
     documentAccessRouter(app);
+    // ACTIVITY: the Activity page of each portal, scoped per role.
+    activityRouter(app);
 
     profilesRouter(app);
     rulesRouter(app);
