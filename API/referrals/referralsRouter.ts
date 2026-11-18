@@ -51,10 +51,11 @@ import { partnerRows, partnerStatement, yearReport } from "./reports.ts";
 import { partnerInviteEmail, payoutSentEmail } from "./emails.ts";
 import { partnerAuthRoutes, type PartnerRequest, requirePartnerAuth } from "./partnerAuth.ts";
 import { type Brand, BRANDS, type Partner, type SaleKind } from "./types.ts";
+import { siteUrl as baseSiteUrl } from "../../helper/siteUrl.ts";
 
 type Doc = Record<string, unknown>;
 
-export const siteUrl = () => (Deno.env.get("PUBLIC_SITE_URL") || Deno.env.get("FRONTEND_URL") || "http://localhost:3000").replace(/\/$/, "");
+export const siteUrl = () => baseSiteUrl();
 export const partnerPortalUrl = () => `${siteUrl()}/partners`;
 
 /** Never send sealed bank details to a browser. */

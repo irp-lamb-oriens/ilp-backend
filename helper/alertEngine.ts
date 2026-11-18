@@ -13,9 +13,9 @@ import getAll from "../db/getAll.ts";
 import get from "../db/get.ts";
 import patch from "../db/patch.ts";
 import log from "./log.ts";
+import { siteUrl } from "./siteUrl.ts";
 
 const ALERTS = "alerts";
-const FRONTEND_URL = Deno.env.get("FRONTEND_URL") ?? "http://localhost:3000";
 
 interface RuleDoc {
   id: string;
@@ -122,7 +122,7 @@ export async function generateAlerts(): Promise<GenerateResult> {
         category: rule.category ?? "",
         deadlineTs: deadline.ts,
         deadlineLabel: deadline.label,
-        responseUrl: `${FRONTEND_URL}/alerts`,
+        responseUrl: `${siteUrl("frontend")}/alerts`,
         status: existingStatus && PRESERVED_STATUSES.has(existingStatus)
           ? existingStatus
           : "scheduled",

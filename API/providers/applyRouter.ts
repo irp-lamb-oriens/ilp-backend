@@ -31,6 +31,7 @@ import { lawyerApplyEmails } from "./applyEmails.ts";
 import { type ApplyDeps, reviewApplication, submitApplication } from "./applyLogic.ts";
 import { rerouteSoon } from "../routing/service.ts"; // ROUTING
 import { identify, trackServerStep, visitorFrom } from "../journeys/track.ts"; // JOURNEYS
+import { siteUrl } from "../../helper/siteUrl.ts";
 
 type Doc = Record<string, unknown>;
 
@@ -43,7 +44,7 @@ const applyLimiter = rateLimit({
   validate: { trustProxy: false },
 });
 
-const site = () => (Deno.env.get("FRONTEND_URL") ?? Deno.env.get("PUBLIC_SITE_URL") ?? "http://localhost:3000").replace(/\/$/, "");
+const site = () => siteUrl("frontend");
 
 /** Provider by email: equality query on the lowercase email (applications always store it lowercase). */
 async function findProviderByEmail(email: string): Promise<Doc | null> {

@@ -14,6 +14,7 @@ import { bellFor, markRead as markReadShared, notify, type Reader } from "../not
 import { bookClientIds } from "../csm/book.ts";
 import type { StaffNotification } from "../../schemas/contracts.ts";
 import { staffNotificationEmail } from "./emails.ts";
+import { siteUrl } from "../../helper/siteUrl.ts";
 
 const list = (name: string) =>
   (Deno.env.get(name) ?? "").split(/[,;\s]+/).map((e) => e.trim().replace(/^["']+|["']+$/g, "").toLowerCase()).filter((e) => e.includes("@"));
@@ -47,7 +48,7 @@ export interface NotifyInput {
  * (API/notifications/store.ts); older rows in `staff_notifications` are still read.
  */
 export async function notifyStaff(n: NotifyInput): Promise<StaffNotification | null> {
-  const frontend = (Deno.env.get("FRONTEND_URL") ?? "http://localhost:3000").replace(/\/$/, "");
+  const frontend = siteUrl("frontend");
   const mail = n.email !== false
     ? { to: staffAlertRecipients().join(", "), ...staffNotificationEmail({ title: n.title, body: n.body, url: n.link ? `${frontend}${n.link}` : `${frontend}/dashboard` }) }
     : undefined;

@@ -28,6 +28,7 @@ import { memberEmailLayout } from "../../helper/emailTemplates.ts";
 import { DOCUMENTS_COLLECTION, storeMemberDocument } from "../../helper/storage.ts";
 import { AGREEMENT_VERSION, agreementPlainText, agreementSections, agreementTitle } from "./agreementText.ts";
 import { agreementPdf } from "./agreementPdf.ts";
+import { siteUrl as baseSiteUrl } from "../../helper/siteUrl.ts";
 
 type Doc = Record<string, unknown>;
 
@@ -35,7 +36,7 @@ export const AGREEMENTS = "agreements";
 export const AGREEMENT_FILE_NAME = "ILP membership agreement (signed).pdf";
 export const SIGNATURE_ERROR = "Type your full name to sign the membership agreement.";
 
-export const siteUrl = () => (Deno.env.get("PUBLIC_SITE_URL") || Deno.env.get("FRONTEND_URL") || "http://localhost:3000").replace(/\/$/, "");
+export const siteUrl = () => baseSiteUrl();
 export const agreementRequired = () => Deno.env.get("AGREEMENT_REQUIRED") === "true";
 export const agreementIdFor = (membershipId: string) => `agr_${membershipId}`.replace(/[^A-Za-z0-9_-]/g, "_");
 

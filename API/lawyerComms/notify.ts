@@ -54,13 +54,14 @@ import {
   summaryReadyEmail,
   weeklyDigestEmail,
 } from "./emails.ts";
+import { siteUrl } from "../../helper/siteUrl.ts";
 
 type Doc = Record<string, unknown>;
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
-export const frontend = () => (Deno.env.get("FRONTEND_URL") ?? "http://localhost:3000").replace(/\/$/, "");
+export const frontend = () => siteUrl("frontend");
 export const lawyerUrl = (path = "") => `${frontend()}/lawyer${path}`;
 
 /** Where lawyers write to ILP (licence renewals, coaching calls): LAWYER_TEAM_EMAIL, else DEFAULT_CSM_EMAIL, else TEAM_CC. */

@@ -7,6 +7,7 @@ import post from "../../db/post.ts";
 import patch from "../../db/patch.ts";
 import log from "../../helper/log.ts";
 import type { SessionUser } from "../../helper/auth/types.ts";
+import { isSeedRecord, publicOnly } from "../../helper/publicContent.ts";
 
 /**
  * Country legal news CMS + review workflow. Public read, staff write.
@@ -21,7 +22,7 @@ export default (app: Express) => {
     asyncHandler(async (req: Request, res: Response) => {
       const country = (req.query.country as string | undefined)?.toUpperCase();
       const all = await cached("public:updates", PUBLIC_LIST_TTL_MS, () => getAll("updates"));
-      const published = all.filter(
+      const published = publicOnly(all).filter(
         (u) => u.status === "published" && (!country || u.country === country),
       );
       res.status(200).json(published);
@@ -34,7 +35,7 @@ export default (app: Express) => {
     asyncHandler(async (req: Request, res: Response) => {
       const { default: get } = await import("../../db/get.ts");
       const doc = await get("updates", req.params.id);
-      if (!doc) return res.status(404).json({ error: "update not found" });
+      if (!doc || isSeedRecord({ ...doc, id: req.params.id })) return res.status(404).json({ error: "update not found" });
       res.status(200).json(doc);
     })
   );

@@ -58,6 +58,7 @@ import {
 import { getActionsForStage, getActionByKey } from "./actions/registry.ts";
 import staffHomeRouter from "./staffHome/staffHomeRouter.ts";
 import { campaignSlug, createOutreach, tagEmailHtml } from "../journeys/outreach.ts"; // JOURNEYS
+import { siteUrl } from "../../helper/siteUrl.ts";
 
 const CLIENTS_COLLECTION = "clients";
 
@@ -91,7 +92,7 @@ function buildLegalEmailData(
     if (base[key] === undefined && doc[key] !== undefined) base[key] = doc[key];
   }
   base.email = base.email || clientEmail;
-  const DASHBOARD_URL = Deno.env.get("DASHBOARD_URL") || "https://internationallegalpartner.netlify.app";
+  const DASHBOARD_URL = (Deno.env.get("DASHBOARD_URL") || "").replace(/\/+$/, "") || siteUrl();
   base.statusPageUrl = `${DASHBOARD_URL}/status/${id}`;
   return base;
 }

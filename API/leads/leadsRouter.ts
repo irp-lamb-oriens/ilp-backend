@@ -22,6 +22,7 @@ import { sha256Hex } from "../privacy/policy.ts";
 import { sendClientSignInCode } from "../clientStatus/signInCode.ts";
 import { CLAIMS_COLLECTION, claimDeadlines, type ClaimStore, parseClaim } from "./claim.ts";
 import { identify, trackServerStep, visitorFrom } from "../journeys/track.ts"; // JOURNEYS
+import { siteUrl } from "../../helper/siteUrl.ts";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CLIENTS_COLLECTION = "clients";
@@ -95,7 +96,7 @@ const esc = (s: string) =>
  * this address about the check). Exported for tests.
  */
 export function findingsEmailHtml(findings: CheckFinding[], country: CountryCode, unsubscribeUrl?: string): string {
-  const site = Deno.env.get("PUBLIC_SITE_URL") || "https://ilp.legal";
+  const site = siteUrl();
   const rows = findings.length
     ? findings.map((f) => {
       // Low-confidence items never show a firm date; undated items show their rule in words.

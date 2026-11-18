@@ -52,6 +52,7 @@ import { profileOf, saveProfile } from "./profile.ts";
 import { ratingFor, ratingLabel } from "./ratings.ts";
 import { markRead, notificationsFor } from "./notifications.ts";
 import { lawyerFacts, openGapFor, rerouteOpenGaps, rerouteSoon, routeAndAssign, salesAvailability, salesEmails, saveDecision } from "./service.ts";
+import { noLawyerProfile } from "../../helper/auth/lawyerProfile.ts";
 
 type Doc = Record<string, unknown>;
 const staffEmail = (req: Request) => String((req as AuthedRequest).dashboardUser ?? "staff");
@@ -83,7 +84,7 @@ export default function routingRouter(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const id = providerIdOf(req);
-      if (!id) return res.status(401).json({ error: "No lawyer identity on this session." });
+      if (!id) return noLawyerProfile(res);
       const r = await saveProfile(id, req.body, { email: providerEmailOf(req) || id, role: "lawyer" });
       if (r.status === 200) rerouteSoon(`profile of ${id}`);
       res.status(r.status).json(r.body);

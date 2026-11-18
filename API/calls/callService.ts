@@ -65,6 +65,7 @@ import {
   normalizeAvailability,
   zoneLabel,
 } from "./callLogic.ts";
+import { siteUrl } from "../../helper/siteUrl.ts";
 
 type Doc = Record<string, unknown>;
 const MIN = 60_000;
@@ -75,7 +76,7 @@ const LOOKAHEAD_DAYS = 14;
 /** A consultation as API/calls reads it (P3 fields now live in contracts.ts). */
 export type CallRecord = Consultation;
 
-export const frontendUrl = () => (Deno.env.get("FRONTEND_URL") ?? "http://localhost:3000").replace(/\/$/, "");
+export const frontendUrl = () => siteUrl("frontend");
 export const lawyerBriefUrl = (consultationId: string) => `${frontendUrl()}/lawyer/calls/${encodeURIComponent(consultationId)}`;
 export const memberHomeUrl = () => `${frontendUrl()}/status`;
 

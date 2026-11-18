@@ -55,6 +55,7 @@ import {
 } from "./lawyerView.ts";
 import lawyerHomeRoutes from "./lawyerHomeRoutes.ts";
 import { isProviderBookable, providerStatus } from "../providers/applyLogic.ts";
+import { noLawyerProfile } from "../../helper/auth/lawyerProfile.ts";
 
 const CLIENTS_COLLECTION = "clients";
 
@@ -128,7 +129,7 @@ export default function providerDashboardRouter(app: Express) {
     asyncHandler(async (req: Request, res: Response) => {
       const providerId = providerIdOf(req);
       if (!providerId) {
-        return res.status(401).json({ error: "No provider identity on session." });
+        return noLawyerProfile(res);
       }
 
       await ensureStageConfig();

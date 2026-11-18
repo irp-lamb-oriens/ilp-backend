@@ -25,14 +25,15 @@ import {
 import { getOutreach, patchOutreach, saveOutreach } from "./store.ts";
 import { emailHash, syntheticVisitor, trackServerStep } from "./track.ts";
 import { newOutreachId, safeRedirectPath } from "./validate.ts";
+import { apiUrl, siteUrl as baseSiteUrl } from "../../helper/siteUrl.ts";
 
 type Doc = Record<string, unknown>;
 
 export const OUTREACH_CHANNELS: readonly OutreachChannel[] = ["email_outreach", "import", "csm_call"];
 const CAMPAIGN_RE = /^[a-z0-9][a-z0-9._-]{0,59}$/;
 
-export const siteUrl = () => (Deno.env.get("FRONTEND_URL") || Deno.env.get("PUBLIC_SITE_URL") || "http://localhost:3000").replace(/\/$/, "");
-export const apiUrl = () => (Deno.env.get("PUBLIC_API_URL") || Deno.env.get("RENDER_EXTERNAL_URL") || "http://localhost:8000").replace(/\/$/, "");
+export { apiUrl };
+export const siteUrl = () => baseSiteUrl("frontend");
 
 /** A campaign name as a slug ("CR retirees Nov" → "cr-retirees-nov"); null when nothing is left. */
 export function campaignSlug(v: unknown): string | null {

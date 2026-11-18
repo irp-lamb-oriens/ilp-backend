@@ -50,6 +50,7 @@ import { ensureStageConfig, getStageLabel, isValidStage } from "../dashboard/aut
 import { getStageIds, getStageLabels } from "../dashboard/clientHelpers.ts";
 import { callLLMWithFallback } from "../chatbot/intelligence/llm.ts";
 import { extractJSONFromLLMResponse } from "../chatbot/utils/llm-json-parser.ts";
+import { noLawyerProfile } from "../../helper/auth/lawyerProfile.ts";
 
 type Obj = Record<string, unknown>;
 const DAY = 86_400_000;
@@ -281,7 +282,7 @@ export default function lawyerHomeRoutes(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const pid = pidOf(req);
-      if (!pid) return res.status(401).json({ error: "No provider identity on session." });
+      if (!pid) return noLawyerProfile(res);
       const start = new Date();
       start.setHours(0, 0, 0, 0);
       const from = str(req.query.from) ?? start.toISOString();
@@ -419,7 +420,7 @@ export default function lawyerHomeRoutes(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const pid = pidOf(req);
-      if (!pid) return res.status(401).json({ error: "No provider identity on session." });
+      if (!pid) return noLawyerProfile(res);
       const stageCfg = await ensureStageConfig();
       const includeClosed = req.query.closed === "1";
       const [matters, cons] = await Promise.all([
@@ -517,7 +518,7 @@ export default function lawyerHomeRoutes(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const pid = pidOf(req);
-      if (!pid) return res.status(401).json({ error: "No provider identity on session." });
+      if (!pid) return noLawyerProfile(res);
       // The lawyer's clients: assigned on the client doc or through a matter.
       const [assignedClients, matters] = await Promise.all([
         query(COLLECTIONS.clients, [{ field: "assignedProviderId", op: "EQUAL", value: pid }]).catch(() => []),

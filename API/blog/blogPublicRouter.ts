@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import asyncHandler from "../../helper/asyncHandler.ts";
 import log from "../../helper/log.ts";
 import query from "../../db/query.ts";
+import { publicOnly } from "../../helper/publicContent.ts";
 
 /**
  * PUBLIC (no-auth) read endpoint for web-published blog articles.
@@ -28,7 +29,7 @@ export default (app: Express) => {
         { field: "kind", op: "EQUAL", value: "article" },
       ]);
 
-      const article = docs[0] ?? null;
+      const article = publicOnly(docs)[0] ?? null;
       if (!article || article.status !== "published") {
         return res.status(404).json({ error: "Article not found" });
       }

@@ -29,6 +29,7 @@ import { COLLECTIONS, type MemberFeedback, type Membership } from "../../schemas
 import { paymentsMode, stripeApi } from "./membership.ts";
 import { accessFor, currentMembership, lifecycleTask, type MembershipDoc, runHook } from "./lifecycle.ts";
 import { taskIdFor } from "../members/events.ts";
+import { siteUrl } from "../../helper/siteUrl.ts";
 
 type Doc = Record<string, unknown>;
 
@@ -211,7 +212,7 @@ export function registerCancelRoutes(app: Express) {
         const customer = typeof sub.customer === "string" ? sub.customer : String((sub.customer as Doc | undefined)?.id ?? "");
         const f = new URLSearchParams();
         f.set("customer", customer);
-        const site = (Deno.env.get("PUBLIC_SITE_URL") || "http://localhost:3000").replace(/\/$/, "");
+        const site = siteUrl();
         f.set("return_url", `${site}/status/money`);
         const session = await stripeApi("/billing_portal/sessions", "POST", f);
         res.json({ url: String(session.url) });

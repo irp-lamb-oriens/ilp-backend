@@ -13,6 +13,7 @@ import { enqueueEmail } from "../emailQueue.ts";
 import { signInLockoutEmail } from "../emailTemplates.ts";
 import { TEAM_CC } from "../team.ts";
 import log from "../log.ts";
+import { siteUrl } from "../siteUrl.ts";
 
 /** OTP collection → portal and its sign-in page. */
 export const LOCKOUT_PORTALS: Record<string, { portal: "member" | "lawyer" | "staff"; path: string }> = {
@@ -21,7 +22,7 @@ export const LOCKOUT_PORTALS: Record<string, { portal: "member" | "lawyer" | "st
   dashboard_otps: { portal: "staff", path: "/dashboard" },
 };
 
-const site = () => (Deno.env.get("PUBLIC_SITE_URL") || Deno.env.get("FRONTEND_URL") || "http://localhost:3000").replace(/\/$/, "");
+const site = () => siteUrl();
 
 /** Pure: the queue key (one lockout email per portal, address and day). */
 export function lockoutKey(collection: string, email: string, now: Date): string {

@@ -88,6 +88,7 @@ import { ensureStageConfig } from "../dashboard/automation/stageConfig.ts";
 import get from "../../db/get.ts";
 import { clientName } from "../provider/lawyerHomeRoutes.ts";
 import { fieldValue, LIST_SCHEMAS, type ListSchema } from "../../schemas/listSchemas.ts";
+import { noLawyerProfile } from "../../helper/auth/lawyerProfile.ts";
 
 /** FILTERS: the field schema of each record list (schemas/listSchemas.ts). */
 const SLUG_SCHEMA: Record<string, ListSchema> = {
@@ -434,7 +435,7 @@ export default function membersRouter(app: Express) {
   const lawyerId = (req: Request, res: Response): string | null => {
     const id = (req as AuthedRequest).providerId;
     if (!id) {
-      res.status(403).json({ error: "No lawyer profile for this session." });
+      noLawyerProfile(res);
       return null;
     }
     return id;

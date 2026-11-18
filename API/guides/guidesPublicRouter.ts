@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import asyncHandler from "../../helper/asyncHandler.ts";
 import log from "../../helper/log.ts";
 import query from "../../db/query.ts";
+import { publicOnly } from "../../helper/publicContent.ts";
 
 /**
  * PUBLIC (no-auth) read endpoints for ILP legal-services guides.
@@ -27,7 +28,7 @@ export default (app: Express) => {
       ]);
 
       res.json({
-        guides: docs.map((g) => ({
+        guides: publicOnly(docs).map((g) => ({
           slug: g.slug,
           title: g.title ?? g.slug ?? "",
           updatedAt: g.updatedAt ?? g.createdAt ?? "",
@@ -47,7 +48,7 @@ export default (app: Express) => {
         { field: "kind", op: "EQUAL", value: "guide" },
       ]);
 
-      const guide = docs[0] ?? null;
+      const guide = publicOnly(docs)[0] ?? null;
       if (!guide || guide.status !== "published") {
         return res.status(404).json({ error: "Guide not found" });
       }

@@ -54,6 +54,7 @@ import {
   slotsFor,
 } from "./callService.ts";
 import { RECORDING_WITHDRAWN_MESSAGE } from "../privacy/policy.ts";
+import { noLawyerProfile } from "../../helper/auth/lawyerProfile.ts";
 
 const MAX_AUDIO_BYTES = 7 * 1024 * 1024; // the JSON body limit on upload routes is 10 MB (base64 adds a third)
 
@@ -91,7 +92,7 @@ export default function callsRouter(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const pid = pidOf(req);
-      if (!pid) return res.status(401).json({ error: "No lawyer profile on this session." });
+      if (!pid) return noLawyerProfile(res);
       res.json(await loadAvailability(pid));
     }),
   );
@@ -101,7 +102,7 @@ export default function callsRouter(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const pid = pidOf(req);
-      if (!pid) return res.status(401).json({ error: "No lawyer profile on this session." });
+      if (!pid) return noLawyerProfile(res);
       const r = await saveAvailability(pid, req.body, { email: lawyerEmail(req), role: "lawyer" });
       if ("error" in r) return res.status(400).json({ error: r.error });
       res.json({ ...r.value, isDefault: false });

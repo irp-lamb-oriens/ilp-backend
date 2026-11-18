@@ -20,6 +20,7 @@ import { requireStaffRole } from "../../helper/auth/roles.ts";
 import { LAWYER_FEEDBACK_DEFAULTS, LAWYER_FEEDBACK_LIMITS } from "../../schemas/contracts.ts";
 import { lawyerFeedbackFor, loadFeedbackConfig, saveFeedbackConfig } from "./feedback.ts";
 import { OfferError, offerOpportunity, offersForLawyer, respondToOffer, staffOffers } from "./offers.ts";
+import { noLawyerProfile } from "../../helper/auth/lawyerProfile.ts";
 
 const providerIdOf = (req: Request) => String((req as AuthedRequest).providerId ?? "");
 const staffEmail = (req: Request) => String((req as AuthedRequest).dashboardUser ?? "staff");
@@ -35,7 +36,7 @@ export default function lawyerCommsRouter(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const pid = providerIdOf(req);
-      if (!pid) return res.status(401).json({ error: "No lawyer identity on this session." });
+      if (!pid) return noLawyerProfile(res);
       res.json(await lawyerFeedbackFor(pid));
     }),
   );
@@ -45,7 +46,7 @@ export default function lawyerCommsRouter(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const pid = providerIdOf(req);
-      if (!pid) return res.status(401).json({ error: "No lawyer identity on this session." });
+      if (!pid) return noLawyerProfile(res);
       res.json({ offers: await offersForLawyer(pid) });
     }),
   );
@@ -55,7 +56,7 @@ export default function lawyerCommsRouter(app: Express) {
     requireProviderAuth,
     asyncHandler(async (req: Request, res: Response) => {
       const pid = providerIdOf(req);
-      if (!pid) return res.status(401).json({ error: "No lawyer identity on this session." });
+      if (!pid) return noLawyerProfile(res);
       try {
         res.json({ offer: await respondToOffer(String(req.params.id), pid, req.body?.action, req.body?.reason) });
       } catch (err) {

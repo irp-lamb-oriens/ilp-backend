@@ -15,14 +15,13 @@ import log from "../../helper/log.ts";
 import { enqueueEmail } from "../../helper/emailQueue.ts";
 import { isPlaceholderDoc, logSkipped } from "../../helper/placeholder.ts";
 import type { MemberEmail } from "../../helper/emailTemplates.ts";
+import { apiUrl, siteUrl as baseSiteUrl } from "../../helper/siteUrl.ts";
 
 const QUEUE = "email_queue";
 const TZ = "America/Costa_Rica";
 
-export const siteUrl = () =>
-  (Deno.env.get("PUBLIC_SITE_URL") || Deno.env.get("FRONTEND_URL") || "http://localhost:3000").replace(/\/$/, "");
-export const apiUrl = () =>
-  (Deno.env.get("PUBLIC_API_URL") || Deno.env.get("API_PUBLIC_URL") || "http://localhost:8000").replace(/\/$/, "");
+export { apiUrl };
+export const siteUrl = () => baseSiteUrl();
 
 /**
  * COMMS-P1: three classes of email.

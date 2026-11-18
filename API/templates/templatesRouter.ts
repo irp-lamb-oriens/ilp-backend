@@ -8,6 +8,7 @@ import log from "../../helper/log.ts";
 import auditLog, { auditFrom } from "../../helper/auditLog.ts";
 import validateUser from "../../helper/auth/validateUser.ts";
 import type { SessionUser } from "../../helper/auth/types.ts";
+import { publicOnly } from "../../helper/publicContent.ts";
 
 /**
  * Versioned downloadable legal templates. Public list/download (lead capture),
@@ -22,7 +23,7 @@ export default (app: Express) => {
     asyncHandler(async (req: Request, res: Response) => {
       const country = (req.query.country as string | undefined)?.toUpperCase();
       const all = await cached("public:templates", PUBLIC_LIST_TTL_MS, () => getAll("templates"));
-      const published = all.filter(
+      const published = publicOnly(all).filter(
         (t) => t.status === "published" && (!country || t.country === country),
       );
       res.status(200).json(published);

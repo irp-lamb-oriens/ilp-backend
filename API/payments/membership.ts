@@ -54,12 +54,12 @@ import {
   PLAN_STANDARD,
   toCountryCode,
 } from "../../schemas/contracts.ts";
+import { siteUrl } from "../../helper/siteUrl.ts";
 
 export type PaymentsMode = "stripe" | "manual";
 export const paymentsMode = (): PaymentsMode =>
   Deno.env.get("PAYMENTS_MODE") === "stripe" ? "stripe" : "manual";
 const demoAutopay = () => Deno.env.get("PAYMENTS_DEMO_AUTOPAY") === "true";
-const siteUrl = () => (Deno.env.get("PUBLIC_SITE_URL") || "http://localhost:3000").replace(/\/$/, "");
 
 /** Short-lived handle the browser holds between /join and /status. */
 const JOIN_COLLECTION = "join_sessions";
