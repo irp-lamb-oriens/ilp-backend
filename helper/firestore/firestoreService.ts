@@ -20,6 +20,7 @@ import log from "../log.ts";
 import {
   getFirestoreCollectionUrl,
   getFirestoreDocumentUrl,
+  getFirestoreIndexesUrl,
   getFirestoreRunQueryUrl,
 } from "./firestoreUrlGetters.ts";
 import { toFirestoreDocument, toFirestoreValue } from "./toFirestoreValue.ts";
@@ -534,6 +535,43 @@ async function listDocumentsNow(
 
     // Safety valve — never scan more than ~50k docs unconditionally.
     if (page >= 50) break;
+  } while (pageToken);
+
+  return out;
+}
+
+/** A composite index, in the shape firestore.indexes.json and the Admin API share. */
+export interface CompositeIndex {
+  collectionGroup: string;
+  queryScope: string;
+  fields: Array<{ fieldPath: string; order?: string; arrayConfig?: string }>;
+  /** Deployed indexes only: CREATING, READY or NEEDS_REPAIR. */
+  state?: string;
+}
+
+/** `.../collectionGroups/<group>/indexes/<id>` → `<group>`. */
+function collectionGroupOf(indexName: string): string {
+  const parts = indexName.split("/");
+  return parts[parts.indexOf("collectionGroups") + 1] ?? "";
+}
+
+/** Every composite index deployed in this database (scripts/checkIndexes.ts). */
+export async function listCompositeIndexes(): Promise<CompositeIndex[]> {
+  const out: CompositeIndex[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const url = getFirestoreIndexesUrl() + (pageToken ? `?pageToken=${encodeURIComponent(pageToken)}` : "");
+    const res = await firestoreRequest("list", "indexes", url);
+    const data = (await res.json()) as {
+      indexes?: Array<Omit<CompositeIndex, "collectionGroup"> & { name: string }>;
+      nextPageToken?: string;
+    };
+
+    for (const { name, queryScope, fields, state } of data.indexes ?? []) {
+      out.push({ collectionGroup: collectionGroupOf(name), queryScope, fields, state });
+    }
+    pageToken = data.nextPageToken;
   } while (pageToken);
 
   return out;

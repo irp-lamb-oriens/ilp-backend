@@ -2,12 +2,15 @@ import { assertEquals } from "https://deno.land/std@0.192.0/testing/asserts.ts";
 import {
   deepHealth,
   errorHandler,
+  liveCommit,
   parseSentryDsn,
   registerHealthRoutes,
   resetErrorThrottle,
   sentryEvent,
   shouldReport,
+  upstreamCode,
 } from "../helper/errorReporter.ts";
+import { FirestoreError } from "../helper/firestore/firestoreService.ts";
 
 /**
  * P1 error reporting and deep health. Firestore and Sentry are not reached
@@ -106,4 +109,41 @@ Deno.test("/health/deep: 404 without HEALTH_TOKEN, 401 on a wrong token", async 
   await routes["/health/deep"]({ headers: { "x-health-token": "nope" } }, r2);
   assertEquals(r2.statusCode, 401);
   Deno.env.delete("HEALTH_TOKEN");
+});
+
+const MISSING_INDEX = new FirestoreError("query", 400, "consultations", '{"error":{"status":"FAILED_PRECONDITION","message":"The query requires an index."}}');
+
+Deno.test("database faults: quota, missing index and outage each get their own code", () => {
+  assertEquals(upstreamCode(new FirestoreError("query", 429, "clients", "RESOURCE_EXHAUSTED")), "database_quota");
+  assertEquals(upstreamCode(MISSING_INDEX), "database_index_missing");
+  assertEquals(upstreamCode(new FirestoreError("GET", 503, "clients/a", "UNAVAILABLE")), "database_unavailable");
+});
+
+Deno.test("error handler: a missing index answers 503 database_index_missing", async () => {
+  resetErrorThrottle();
+  const req: Any = { method: "GET", path: "/api/provider/today", route: { path: "/api/provider/today" }, headers: {} };
+  const res = fakeRes();
+  errorHandler(MISSING_INDEX, req, res, () => {});
+  await res.sent;
+  assertEquals(res.statusCode, 503);
+  assertEquals(res.body.code, "database_index_missing");
+  assertEquals(res.headers["retry-after"], "60");
+});
+
+Deno.test("/health: ok, the live commit in short form and the start time", () => {
+  assertEquals(liveCommit("c48f34c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6"), "c48f34c");
+  assertEquals(liveCommit(undefined), null);
+  assertEquals(liveCommit("  "), null);
+
+  const routes: Record<string, Any> = {};
+  const app: Any = { get: (p: string, h: Any) => (routes[p] = h) };
+  registerHealthRoutes(app);
+  Deno.env.set("RENDER_GIT_COMMIT", "c48f34c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6");
+  const res = fakeRes();
+  routes["/health"]({}, res);
+  Deno.env.delete("RENDER_GIT_COMMIT");
+  assertEquals(res.statusCode, 200);
+  assertEquals(res.body.ok, true);
+  assertEquals(res.body.commit, "c48f34c");
+  assertEquals(Number.isNaN(Date.parse(res.body.startedAt)), false);
 });

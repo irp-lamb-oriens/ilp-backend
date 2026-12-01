@@ -28,6 +28,11 @@ export function getFirestoreRunQueryUrl(): string {
   return `${FIRESTORE_BASE}/projects/${getProjectId()}/databases/(default)/documents:runQuery`;
 }
 
+/** Every composite index of the database (Admin API; `-` means all collection groups). */
+export function getFirestoreIndexesUrl(): string {
+  return `${FIRESTORE_BASE}/projects/${getProjectId()}/databases/(default)/collectionGroups/-/indexes`;
+}
+
 /** Subcollection document URL. */
 export function getFirestoreSubcollectionDocUrl(
   collectionName: string,

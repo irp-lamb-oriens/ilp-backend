@@ -44,7 +44,7 @@ import {
 import { findForClients } from "../../db/records.ts";
 import { onRecordUpdated } from "../members/events.ts";
 import { lawyerMaySee } from "../members/lawyerAccess.ts";
-import { isListRequest, type ListSpec, pageProducer, pageRows, respondList } from "../../helper/listing.ts";
+import { isIndexError, isListRequest, type ListSpec, pageProducer, pageRows, respondList } from "../../helper/listing.ts";
 import { fieldValue, LIST_SCHEMAS } from "../../schemas/listSchemas.ts";
 import { ensureStageConfig, getStageLabel, isValidStage } from "../dashboard/automation/stageConfig.ts";
 import { getStageIds, getStageLabels } from "../dashboard/clientHelpers.ts";
@@ -58,6 +58,42 @@ const DAY = 86_400_000;
 const pidOf = (req: Request) => (req as Request & { providerId?: string }).providerId ?? "";
 const emailOf = (req: Request) => (req as Request & { providerUser?: string }).providerUser ?? "";
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+type Call = Consultation & Obj;
+
+/** Where a lawyer's calls are read from. Tests pass their own. */
+export interface CallSources {
+  /** The calls in [from, to), read by the (providerId, scheduledAt) composite index. */
+  inWindow(providerId: string, from: string, to: string): Promise<Call[]>;
+  /** Every call the lawyer has, read without that index. */
+  all(providerId: string): Promise<Call[]>;
+}
+
+const firestoreCalls: CallSources = {
+  inWindow: (providerId, from, to) =>
+    query(COLLECTIONS.consultations, [
+      { field: "providerId", op: "EQUAL", value: providerId },
+      { field: "scheduledAt", op: "GREATER_THAN_OR_EQUAL", value: from },
+      { field: "scheduledAt", op: "LESS_THAN", value: to },
+    ]) as unknown as Promise<Call[]>,
+  all: (providerId) => findRecords<Call>(COLLECTIONS.consultations, { providerId }),
+};
+
+/**
+ * A lawyer's calls in [from, to), cancelled ones left out, in time order.
+ * While the composite index is not deployed, the window is cut from all of
+ * the lawyer's calls instead of answering 503 (QA 2026-12-01).
+ */
+export async function callsInWindow(providerId: string, from: string, to: string, calls: CallSources = firestoreCalls): Promise<Call[]> {
+  const found = await calls.inWindow(providerId, from, to).catch(async (e) => {
+    if (!isIndexError(e)) throw e;
+    log("[lawyer today] consultations: index for (providerId, scheduledAt) not ready, filtering in memory");
+    return (await calls.all(providerId)).filter((c) => c.scheduledAt >= from && c.scheduledAt < to);
+  });
+  return found
+    .filter((c) => c.status !== "cancelled")
+    .sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
+}
 
 /** Display name for a client doc. */
 export function clientName(doc: Obj | null, fallback = ""): string {
@@ -287,14 +323,7 @@ export default function lawyerHomeRoutes(app: Express) {
       start.setHours(0, 0, 0, 0);
       const from = str(req.query.from) ?? start.toISOString();
       const to = str(req.query.to) ?? new Date(start.getTime() + DAY).toISOString();
-      // Only the window: (providerId, scheduledAt) range, not every call the lawyer ever had.
-      const items = ((await query(COLLECTIONS.consultations, [
-        { field: "providerId", op: "EQUAL", value: pid },
-        { field: "scheduledAt", op: "GREATER_THAN_OR_EQUAL", value: from },
-        { field: "scheduledAt", op: "LESS_THAN", value: to },
-      ])) as unknown as Array<Consultation & Obj>)
-        .filter((c) => c.status !== "cancelled")
-        .sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
+      const items = await callsInWindow(pid, from, to);
       const [clients, matters] = await Promise.all([
         clientsById(items.map((c) => c.clientId)),
         Promise.all(items.map((c) => (c.matterId ? getRecord<Matter>(COLLECTIONS.matters, c.matterId) : Promise.resolve(null)))),

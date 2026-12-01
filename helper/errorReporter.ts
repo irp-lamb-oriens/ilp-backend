@@ -16,6 +16,9 @@
  *                                   from body parsers (413, 400) pass through
  *   registerHealthRoutes(app)       GET /health (public) and GET /health/deep
  *
+ * GET /health answers { ok, commit, startedAt }: which commit is live and
+ * since when, so a QA run can tell "fix not deployed" from "bug still open".
+ *
  * GET /health/deep needs header `x-health-token: $HEALTH_TOKEN` (404 when
  * HEALTH_TOKEN is unset, 401 on a wrong token). It reports Firestore read ok,
  * email transport configured, cron enabled, plus which optional services are
@@ -31,6 +34,7 @@ import type { Express, NextFunction, Request, Response } from "express";
 import post from "../db/post.ts";
 import get from "../db/get.ts";
 import log from "./log.ts";
+import { isIndexError } from "./listing.ts";
 import type { AuthedRequest } from "./auth/session.ts";
 
 export const ERROR_COLLECTION = "error_log";
@@ -183,21 +187,34 @@ export function isUpstreamError(err: unknown): boolean {
   return !!e && (e.name === "FirestoreError" || (typeof e.operation === "string" && typeof e.target === "string"));
 }
 
+export type UpstreamCode = "database_quota" | "database_index_missing" | "database_unavailable";
+
+/**
+ * Which database fault this is: the quota is used up, a query needs an index
+ * that is not deployed (firestore.indexes.json, scripts/checkIndexes.ts), or
+ * Firestore itself did not answer.
+ */
+export function upstreamCode(err: unknown): UpstreamCode {
+  if (Number((err as { status?: number } | null)?.status) === 429) return "database_quota";
+  return isIndexError(err) ? "database_index_missing" : "database_unavailable";
+}
+
 /** Express error middleware. Mount last. */
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   const e = err as { status?: number; statusCode?: number; expose?: boolean; message?: string; type?: string };
   // A database error carries Google's status (429 when the quota is used up,
   // 503 when Firestore is down). It is never the visitor's fault: answer 503
   // "try again", not Google's code (2026-11-11: a quota 429 reached the login
-  // screen as "Too many requests from your connection").
+  // screen as "Too many requests from your connection"). The code says which
+  // fault it was (2026-12-01: a missing index read as a database outage).
   if (isUpstreamError(err)) {
-    const upstream = Number(e?.status ?? 0);
-    log(`[upstream] ${routeOf(req)} failed: database answered ${upstream}`, "error");
-    if (upstream !== 429) reportError(err, { route: routeOf(req), actor: actorOf(req), kind: "route", status: 503 }).catch(() => {});
+    const code = upstreamCode(err);
+    log(`[upstream] ${routeOf(req)} failed: database answered ${Number(e?.status ?? 0)} (${code})`, "error");
+    if (code !== "database_quota") reportError(err, { route: routeOf(req), actor: actorOf(req), kind: "route", status: 503 }).catch(() => {});
     res.setHeader("Retry-After", "60");
     res.status(503).json({
       error: "ILP cannot reach its database right now. Please try again in a few minutes.",
-      code: upstream === 429 ? "database_quota" : "database_unavailable",
+      code,
     });
     return;
   }
@@ -283,9 +300,16 @@ export async function deepHealth(probe: () => Promise<{ ok: boolean; ms: number;
   };
 }
 
+const STARTED_AT = new Date().toISOString();
+
+/** The commit this process runs, short form. Render sets RENDER_GIT_COMMIT; null on a host that does not say. */
+export function liveCommit(sha: string | undefined = Deno.env.get("RENDER_GIT_COMMIT")): string | null {
+  return sha?.trim().slice(0, 7) || null;
+}
+
 export function registerHealthRoutes(app: Express): void {
   app.get("/health", (_req: Request, res: Response) => {
-    res.status(200).json({ ok: true });
+    res.status(200).json({ ok: true, commit: liveCommit(), startedAt: STARTED_AT });
   });
 
   app.get("/health/deep", async (req: Request, res: Response) => {
