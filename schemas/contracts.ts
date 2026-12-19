@@ -570,6 +570,37 @@ export const PROFILE_DETAIL_FIELDS: Record<ProfileSection, string[]> = {
   vehicle: ["marchamoStatus"],
 };
 
+/**
+ * Follow-up field → the yes/no question it hangs on. A follow-up applies
+ * unless its question is answered "no": then it is not shown, not stored and
+ * not counted toward completion (beta report 2026-12-19: "No" to owning
+ * property still asked where the property is, and the section never
+ * completed).
+ */
+export const PROFILE_FOLLOW_UPS: Record<string, string> = {
+  propertyLocation: "ownsProperty",
+  propertyType: "ownsProperty",
+  propertyHolding: "ownsProperty",
+  companyType: "hasCompany",
+  companyCount: "hasCompany",
+  companyUpToDate: "hasCompany",
+  marchamoStatus: "ownsVehicle",
+};
+
+const answeredNo = (v: unknown) => v === false || v === "false" || v === "no";
+const filled = (v: unknown) => v !== undefined && v !== null && !(typeof v === "string" && v.trim() === "");
+
+/** False only for a follow-up whose question is answered "no". */
+export function profileFieldApplies(key: string, record: Record<string, unknown>): boolean {
+  const question = PROFILE_FOLLOW_UPS[key];
+  return !question || !answeredNo(record[question]);
+}
+
+/** Follow-ups that still hold a value although their question is answered "no". */
+export function staleFollowUps(record: Record<string, unknown>): string[] {
+  return Object.keys(PROFILE_FOLLOW_UPS).filter((key) => !profileFieldApplies(key, record) && filled(record[key]));
+}
+
 /** Consultation-ready when at least this share of fields is filled. */
 export const CONSULTATION_READY_THRESHOLD = 0.7;
 
@@ -578,13 +609,11 @@ export function profileCompleteness(record: Record<string, unknown>): {
   bySection: Record<ProfileSection, number>;
   consultationReady: boolean;
 } {
-  const filled = (v: unknown) =>
-    v !== undefined && v !== null && !(typeof v === "string" && v.trim() === "");
   let total = 0;
   let done = 0;
   const bySection = {} as Record<ProfileSection, number>;
   for (const s of PROFILE_SECTIONS) {
-    const keys = PROFILE_FIELDS[s];
+    const keys = PROFILE_FIELDS[s].filter((k) => profileFieldApplies(k, record));
     const n = keys.filter((k) => filled(record[k])).length;
     bySection[s] = keys.length ? n / keys.length : 1;
     total += keys.length;

@@ -44,6 +44,7 @@ import {
   PROFILE_SECTIONS,
   COUNTRY_ANSWERS_FIELD,
   accountTypeOf,
+  staleFollowUps,
   toCountryCode,
 } from "../../schemas/contracts.ts";
 import { countryAnswersFrom, intakeFindings, profileFromCountryAnswers } from "../payments/joinIntake.ts";
@@ -454,6 +455,8 @@ export function registerMemberHomeRoutes(app: Express) {
           }
         }
       }
+      // "No" to a question clears what was stored for its follow-ups (contracts PROFILE_FOLLOW_UPS).
+      for (const key of staleFollowUps({ ...profileRecord(client), ...updates })) updates[key] = null;
       if (!Object.keys(updates).length) return res.status(400).json({ error: "Nothing to save." });
       const clientFields = { ...((client.clientFields as Doc) ?? {}), ...updates };
       // Top level and clientFields both, so profileRecord() reads the new value
